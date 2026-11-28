@@ -31,7 +31,7 @@ def summarize_series(st: dict) -> dict:
         ),
         # 話の一覧（題・作成時刻・note の id・挿絵）。画面で話数から note へリンクする（Mabi ADR 0131）
         'list': [
-            {k: e.get(k) for k in ('n', 'title', 'created_at', 'note_id', 'illustration_status')}
+            {k: e.get(k) for k in ('n', 'title', 'created_at', 'note_id', 'illustration_status', 'drafts', 'revised_at')}
             for e in eps
             if isinstance(e, dict)
         ],
