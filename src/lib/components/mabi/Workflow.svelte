@@ -230,7 +230,8 @@
 		<p class="support">
 			30 秒ごとに更新{#if loadedAt}。最終: {loadedAt.toLocaleTimeString(
 					'ja-JP'
-				)}{/if}。話の題を選ぶと note を開きます
+				)}{/if}。話の題を選ぶと note
+			を開きます。前の話の場面が続く話は同じ題に「その１」「その２」を付けます。推敲は本文を書いた回数（見張りの書き直し・立て直しを含む）と、書き終えた時刻です
 		</p>
 		{#if wf === null}
 			<p role="status">読み込んでいます</p>
@@ -284,7 +285,11 @@
 						<div class="mabi-table-scroll">
 							<table class="mabi-table">
 								<thead
-									><tr><th>話</th><th>題（note）</th><th>できた時刻</th><th>挿絵</th></tr></thead
+									><tr
+										><th>話</th><th>題（note）</th><th>できた時刻</th><th>推敲の最新</th><th
+											>推敲の回数</th
+										><th>挿絵</th></tr
+									></thead
 								>
 								<tbody>
 									{#each s.list as e}
@@ -296,6 +301,13 @@
 													<span class="mabi-chip warn">note にまだ写していない</span>{/if}
 											</td>
 											<td>{stamp(e.created_at)}</td>
+											<td>{stamp(e.revised_at)}</td>
+											<td class="num">
+												{#if e.drafts == null}—{:else}{e.drafts} 回{#if e.drafts > 1}<span
+															class="mabi-chip info"
+															style="margin-left: 4px">書き直し {e.drafts - 1}</span
+														>{/if}{/if}
+											</td>
 											<td
 												><span class="mabi-chip {ill(e.illustration_status)[1]}"
 													>{ill(e.illustration_status)[0]}</span
