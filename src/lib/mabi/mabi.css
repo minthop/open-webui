@@ -323,3 +323,119 @@
 .mabi-flow ol li {
 	margin: 4px 0;
 }
+
+/* ディスク・GPU の内訳（積み上げの棒と凡例。Mabi ADR 0139） */
+.mabi-disk {
+	border: 1px solid var(--dads-border-divider);
+	border-radius: var(--dads-radius-16);
+	padding: 16px 24px;
+	margin: 0 0 16px;
+	background: var(--dads-bg-page);
+}
+.mabi-disk-head {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px 16px;
+	align-items: baseline;
+	margin-bottom: 8px;
+}
+.mabi-stack {
+	display: flex;
+	height: 24px;
+	border-radius: 4px;
+	overflow: hidden;
+	background: var(--dads-bg-muted);
+	border: 1px solid var(--dads-border-divider);
+}
+.mabi-stack > span {
+	display: block;
+	height: 100%;
+	min-width: 1px;
+}
+.mabi-legend {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 20px;
+	list-style: none;
+	padding: 0;
+	margin: 8px 0 0;
+	font-size: 14px;
+}
+.mabi-legend .swatch {
+	display: inline-block;
+	width: 12px;
+	height: 12px;
+	margin-right: 6px;
+	border-radius: 2px;
+	vertical-align: -1px;
+}
+.mabi-legend .swatch.free {
+	background: var(--dads-bg-muted);
+	border: 1px solid var(--dads-border-divider);
+}
+.mabi-legend .num {
+	color: var(--dads-text-secondary);
+	font-variant-numeric: tabular-nums;
+	margin-left: 4px;
+}
+.mabi-forecast {
+	margin: 12px 0 0;
+}
+.mabi-services {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	list-style: none;
+	padding: 0;
+	margin: 0 0 16px;
+}
+.mabi-now {
+	border-left: 4px solid var(--dads-key-900);
+	padding: 8px 16px;
+	margin: 0 0 16px;
+	background: var(--dads-key-50);
+}
+/* キュー（左が次に動く） */
+.mabi-lane {
+	margin: 0 0 16px;
+}
+.mabi-lane-head {
+	display: flex;
+	gap: 12px;
+	align-items: center;
+	margin-bottom: 6px;
+}
+.mabi-lane ol {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	list-style: none;
+	padding: 0;
+	margin: 0;
+}
+.mabi-lane ol li {
+	border: 1px solid var(--dads-border-divider);
+	border-radius: 8px;
+	padding: 6px 10px;
+	background: var(--dads-bg-page);
+	font-size: 14px;
+	max-width: 360px;
+}
+.mabi-lane ol li:first-child {
+	border-color: var(--dads-key-900);
+	border-width: 2px;
+}
+.mabi-lane .no {
+	display: inline-block;
+	min-width: 1.6em;
+	margin-right: 6px;
+	text-align: center;
+	border-radius: 9999px;
+	background: var(--dads-bg-muted);
+	font-weight: 700;
+	font-variant-numeric: tabular-nums;
+}
+.mabi-lane .support {
+	display: block;
+	font-size: 12px;
+}
