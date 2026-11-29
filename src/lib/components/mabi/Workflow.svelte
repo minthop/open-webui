@@ -274,12 +274,17 @@
 				<p>連載はまだありません（チャットで「mabi_run」に第 1 話を頼むと始まります）</p>
 			{:else}
 				{#each wf.data.series as s}
+					{@const book = noteHref(s.book_note_id)}
 					<h3>{s.series}</h3>
 					<p class="support">
 						前提: {s.premise ?? '—'}。全 {s.episodes} 話・未回収の伏線と矛盾 {s.open_items} 件・今日の話
 						{#if s.today_episode}<span class="mabi-chip ok">できた</span>{:else}<span
 								class="mabi-chip muted">まだ</span
 							>{/if}
+					</p>
+					<p class="support">
+						設定資料集（人物 {s.characters ?? 0} 人・設定・伏線・話の一覧）:
+						{#if book}<a href={book}>開く</a>{:else}まだ無い（次に挿絵の worker が動いたときに作る）{/if}
 					</p>
 					{#if s.list?.length}
 						<div class="mabi-table-scroll">

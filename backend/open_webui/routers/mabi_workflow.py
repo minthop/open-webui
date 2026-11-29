@@ -37,6 +37,9 @@ def summarize_series(st: dict) -> dict:
         ],
         'open_items': st.get('open_items', 0),
         'today_episode': bool(st.get('today_episode')),
+        # 設定資料集の note（台帳を整理したもの。Mabi ADR 0136）と人物の数
+        'book_note_id': st.get('book_note_id'),
+        'characters': st.get('characters', 0),
     }
 
 
