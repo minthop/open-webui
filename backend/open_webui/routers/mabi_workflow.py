@@ -1,6 +1,6 @@
 """mabi: サーバーの画面の「ワークフロー」タブの今の状態（Mabi ADR 0129）。
 
-mabi-tools（鍵が要る）の `GET /busy`・`GET /story`・`GET /story/{series}` を、ログインした利用者にだけ読ませる。
+mabi-tools（鍵が要る）の `GET /busy`・`GET /story`・`GET /story/{series}`・`GET /flows` を、ログインした利用者にだけ読ませる。
 本文（markdown）は返さない（画面は状態だけを出す）。書き込みはしない。
 """
 
@@ -47,7 +47,9 @@ def summarize_series(st: dict) -> dict:
 async def workflow(user=Depends(get_verified_user)):
     if ma.tools_connection() is None:
         return {'ok': False, 'error': 'mabi-tools に接続していない'}
-    busy, listing = await asyncio.gather(ma._tools('GET', '/busy'), ma._tools('GET', '/story'))
+    busy, listing, flows = await asyncio.gather(
+        ma._tools('GET', '/busy'), ma._tools('GET', '/story'), ma._tools('GET', '/flows')
+    )
     names = [s for s in (listing or {}).get('series') or [] if isinstance(s, str)][:20]
     states = await asyncio.gather(*[ma._tools('GET', f'/story/{s}') for s in names])
     return {
@@ -55,4 +57,6 @@ async def workflow(user=Depends(get_verified_user)):
         'busy': busy,
         'series': [summarize_series(st) for st in states if st],
         'story_error': listing is None,
+        # 連載の流れ（レシピの段。mabi-tools が mabi のレシピから作る。古い mabi-tools では None）
+        'flows': (flows or {}).get('flows'),
     }

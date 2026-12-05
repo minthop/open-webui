@@ -1,7 +1,8 @@
 <script lang="ts">
 	// mabi: ワークフロー（Mabi ADR 0129・0131）。「連載の続き」と「録画」の流れを切り替えて見る。
-	// 段は mabi の recipes/story-next.json・ADR 0123・0127（連載）と crates/mabi/src/media/pipeline.rs の STEPS（録画）に
-	// 合わせる（変えたらここも直す）。担うモデルは mabi-web の台帳（/api/models）から、連載の今の状態は
+	// 連載の段は mabi のレシピ（recipes/*.json）から mabi-tools の GET /flows が作り、/api/v1/mabi/workflow で届く
+	// （Mabi ADR 0141 の追記 8）。下の STORY_STEPS は読めないときだけ出す。録画の段は crates/mabi/src/media/pipeline.rs の
+	// STEPS に合わせる（変えたらここも直す）。担うモデルは mabi-web の台帳（/api/models）から、連載の今の状態は
 	// Open WebUI の /api/v1/mabi/workflow（mabi-tools の中継）から、録画は mabi-web の /api/queues・/api/now から
 	import { onMount, onDestroy, tick } from 'svelte';
 	import { WEBUI_API_BASE_URL } from '$lib/constants';
@@ -88,6 +89,17 @@
 		const r = (models.data?.roles ?? []).find((x: any) => x.role === role);
 		return r?.current?.id ?? '';
 	};
+
+	/** 役割か台帳の id に、担うモデルを添える（id はそのまま） */
+	const withModel = (r: string): string => {
+		if (r.includes('-')) return r;
+		const m = modelOf(r);
+		return m ? `${r}（${m}）` : r;
+	};
+	type FlowStep = { id: string; label: string; roles: string[]; judges: string[]; thinking: boolean };
+	type Flow = { name: string; title: string; steps: FlowStep[] };
+	/** 連載の流れ（mabi のレシピから。読めなければ下の手書きの段を出す） */
+	$: flows = (wf?.ok ? (wf.data?.flows ?? []) : []) as Flow[];
 
 	type Step = { role: string; what: string; detail: string };
 	/** 物語の続き（story-next）の段。M0 は各段の出力を見張り、M5 は立て直す */
@@ -205,9 +217,27 @@
 				<div class="who">image worker（5 分ごと・依頼が来たとき）</div>
 				録画・会話・録画の後処理を先にし、ベンチより先に動きます。チャットで「作業を止めてすぐ答える」を選ぶと、次の段の区切りで譲ります。
 			</li>
+			{#if flows.length}
+				{#each flows as f}
+					<li>
+						<div class="head">役割の順に書く（{f.title}）</div>
+						<div class="who">レシピ {f.name}</div>
+						<ol>
+							{#each f.steps as s}
+								<li>
+									<strong>{s.roles.map(withModel).join('・')}</strong>{#if s.thinking}（thinking）{/if}:
+									{s.label}{#if s.judges.length}<span class="support">
+											— 採点役 {s.judges.map(withModel).join('・')}</span
+										>{/if}
+								</li>
+							{/each}
+						</ol>
+					</li>
+				{/each}
+			{:else}
 			<li>
 				<div class="head">役割の順に書く</div>
-				<div class="who">レシピ story-next</div>
+				<div class="who">レシピ story-next（手書きの段。mabi-tools から流れを読めないとき）</div>
 				<ol>
 					{#each STORY_STEPS as s}
 						<li>
@@ -218,6 +248,7 @@
 					{/each}
 				</ol>
 			</li>
+			{/if}
 			<li>
 				<div class="head">note に写す</div>
 				<div class="who">image worker（描き終えた後）</div>
