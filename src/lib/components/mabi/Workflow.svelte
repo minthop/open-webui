@@ -96,8 +96,19 @@
 		const m = modelOf(r);
 		return m ? `${r}（${m}）` : r;
 	};
-	type FlowStep = { id: string; label: string; roles: string[]; judges: string[]; thinking: boolean };
-	type Flow = { name: string; title: string; steps: FlowStep[] };
+	type FlowStep = {
+		id: string;
+		label: string;
+		roles: string[];
+		judges: string[];
+		thinking: boolean;
+		// 書く前の検証役（設定資料集に書く段）・下読みの読者のタイプ・省ける段（Mabi ADR 0151。古い mabi-tools では無い）
+		verifier?: { role: string; thinking: boolean } | null;
+		persona?: string | null;
+		optional?: boolean;
+	};
+	type After = { label: string; roles: string[] };
+	type Flow = { name: string; title: string; steps: FlowStep[]; after?: After[] };
 	/** 連載の流れ（mabi のレシピから。読めなければ下の手書きの段を出す） */
 	$: flows = (wf?.ok ? (wf.data?.flows ?? []) : []) as Flow[];
 
@@ -226,13 +237,34 @@
 							{#each f.steps as s}
 								<li>
 									<strong>{s.roles.map(withModel).join('・')}</strong>{#if s.thinking}（thinking）{/if}:
-									{s.label}{#if s.judges.length}<span class="support">
+									{s.label}{#if s.persona}<span class="mabi-chip info" style="margin-left: 4px"
+											>読者: {s.persona}</span
+										>{/if}{#if s.optional}<span class="mabi-chip muted" style="margin-left: 4px"
+											>失敗しても続ける</span
+										>{/if}{#if s.judges.length}<span class="support">
 											— 採点役 {s.judges.map(withModel).join('・')}</span
+										>{/if}{#if s.verifier}<span class="support">
+											— 書く前に {withModel(s.verifier.role)}{#if s.verifier.thinking}（thinking）{/if}
+											が検証</span
 										>{/if}
 								</li>
 							{/each}
 						</ol>
 					</li>
+					{#if f.after?.length}
+						<li>
+							<div class="head">書いた後の依頼と常時の収集</div>
+							<div class="who">image worker（話を書いた後に依頼を置く）・mabi-story-research.timer</div>
+							<ol>
+								{#each f.after as a}
+									<li>
+										{#if a.roles.length}<strong>{a.roles.map(withModel).join('・')}</strong>:
+										{/if}{a.label}
+									</li>
+								{/each}
+							</ol>
+						</li>
+					{/if}
 				{/each}
 			{:else}
 			<li>
@@ -314,9 +346,37 @@
 							>{/if}
 					</p>
 					<p class="support">
-						設定資料集（人物 {s.characters ?? 0} 人・設定・伏線・話の一覧）:
+						設定資料集（人物 {s.characters ?? 0} 人・大枠・設定・伏線・表と図・資料・スケッチ・話の一覧）:
 						{#if book}<a href={book}>開く</a>{:else}まだ無い（次に挿絵の worker が動いたときに作る）{/if}
 					</p>
+					{#if s.enhance}
+						{@const x = s.enhance}
+						<ul class="support">
+							{#if x.outline}
+								<li>
+									大枠（{x.outline.seq === 1 ? '本編' : `続編 ${x.outline.seq - 1}`}・第 {x.outline.from}〜{x
+										.outline.to} 話）: {x.outline.logline ?? '—'}。ゴール: {x.outline.goal ?? '—'}。部:
+									{(x.outline.parts ?? [])
+										.map((p: any) => `${p.name}（${p.from}〜${p.to}）`)
+										.join('・')}{#if x.outline.part_now}。次の話は「{x.outline.part_now}」{/if}
+								</li>
+							{:else}
+								<li>大枠: まだ無い（次の話を書くときに作る）</li>
+							{/if}
+							{#if x.beta}
+								<li>
+									下読み（第 {x.beta.n} 話、5 点満点の平均）:
+									{x.beta.readers.map((r: any) => `${r.persona} ${r.avg}`).join('・')}
+								</li>
+							{/if}
+							<li>
+								直した話 {x.fixes} 件{#if x.last_fix}（最新: 第 {x.last_fix.n} 話・{x.last_fix.by}）{/if}・資料
+								{x.research_sources} 件（調べる題 {x.research_topics}・資料箱 {x.collected}）・スケッチ
+								{x.sketches} 件{#if x.sketches_tried > x.sketches}（照合に通らなかったもの {x.sketches_tried -
+										x.sketches}）{/if}
+							</li>
+						</ul>
+					{/if}
 					{#if s.list?.length}
 						<div class="mabi-table-scroll">
 							<table class="mabi-table">
