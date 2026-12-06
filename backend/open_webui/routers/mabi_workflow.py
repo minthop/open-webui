@@ -40,6 +40,8 @@ def summarize_series(st: dict) -> dict:
         # 設定資料集の note（台帳を整理したもの。Mabi ADR 0136）と人物の数
         'book_note_id': st.get('book_note_id'),
         'characters': st.get('characters', 0),
+        # 連載の強化の状態（大枠・下読み・直した話・資料・スケッチ。Mabi ADR 0151）。古い mabi-tools では None
+        'enhance': st.get('enhance'),
     }
 
 
