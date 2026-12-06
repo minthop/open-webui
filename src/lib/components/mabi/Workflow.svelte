@@ -355,10 +355,7 @@
 							{#if x.outline}
 								<li>
 									大枠（{x.outline.seq === 1 ? '本編' : `続編 ${x.outline.seq - 1}`}・第 {x.outline.from}〜{x
-										.outline.to} 話）: {x.outline.logline ?? '—'}。ゴール: {x.outline.goal ?? '—'}。部:
-									{(x.outline.parts ?? [])
-										.map((p: any) => `${p.name}（${p.from}〜${p.to}）`)
-										.join('・')}{#if x.outline.part_now}。次の話は「{x.outline.part_now}」{/if}
+										.outline.to} 話）{#if x.next_plan}。次の話（第 {x.next_plan.n} 話）: {x.next_plan.text}{/if}
 								</li>
 							{:else}
 								<li>大枠: まだ無い（次の話を書くときに作る）</li>
