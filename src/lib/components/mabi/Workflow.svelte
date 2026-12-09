@@ -348,7 +348,7 @@
 					{@const book = noteHref(s.book_note_id)}
 					<h3>{s.series}</h3>
 					<p class="support">
-						前提: {s.premise ?? '—'}。全 {s.episodes} 話・未回収の伏線と矛盾 {s.open_items} 件・今日の話
+						前提: {s.premise ?? '—'}。全 {s.episodes} 話・今日の話
 						{#if s.today_episode}<span class="mabi-chip ok">できた</span>{:else}<span
 								class="mabi-chip muted">まだ</span
 							>{/if}
@@ -404,10 +404,7 @@
 											<td>{stamp(e.created_at)}</td>
 											<td>{stamp(e.revised_at)}</td>
 											<td class="num">
-												{#if e.drafts == null}—{:else}{e.drafts} 回{#if e.drafts > 1}<span
-															class="mabi-chip info"
-															style="margin-left: 4px">書き直し {e.drafts - 1}</span
-														>{/if}{/if}
+												{#if e.drafts == null}—{:else}{e.drafts} 回{/if}
 											</td>
 											<td
 												><span class="mabi-chip {ill(e.illustration_status)[1]}"
