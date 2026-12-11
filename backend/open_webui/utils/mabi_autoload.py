@@ -110,6 +110,22 @@ async def _tools(method: str, path: str) -> dict | None:
         return None
 
 
+async def _tools_raw(path: str, timeout_s: int = 120) -> tuple[int, bytes, str] | None:
+    """mabi-tools の GET をそのまま受け取る（状態・本文・Content-Type）。朗読の音声（WAV）に使う（Mabi ADR 0156）"""
+    conn = tools_connection()
+    if conn is None:
+        return None
+    base, key = conn
+    try:
+        timeout = aiohttp.ClientTimeout(total=timeout_s)
+        async with aiohttp.ClientSession(timeout=timeout, trust_env=False) as session:
+            async with session.get(f'{base}{path}', headers={'Authorization': f'Bearer {key}'}) as r:
+                return r.status, await r.read(), r.headers.get('Content-Type', '')
+    except Exception as e:
+        log.warning('mabi: mabi-tools %s に届かない（%s）', path, e)
+        return None
+
+
 async def _tools_json(method: str, path: str, body: dict) -> dict | None:
     conn = tools_connection()
     if conn is None:

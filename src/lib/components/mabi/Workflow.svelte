@@ -7,6 +7,7 @@
 	import { onMount, onDestroy, tick } from 'svelte';
 	import { WEBUI_API_BASE_URL } from '$lib/constants';
 	import { getJson, type Loaded } from '$lib/mabi/api';
+	import Narrator from './Narrator.svelte';
 
 	let models: Loaded<any> | null = null;
 	let wf: Loaded<any> | null = null;
@@ -184,6 +185,18 @@
 		unknown: ['挿絵の記録なし', 'muted']
 	};
 	const ill = (s?: string | null): [string, string] => ILL[s ?? ''] ?? ['挿絵なし', 'muted'];
+	// 朗読（Mabi ADR 0156）。作り置きの有無を出し、ボタンで読み上げる（作り置きが無ければその場で作る）
+	const VOICE: Record<string, [string, string]> = {
+		ready: ['作り置き済み', 'ok'],
+		partial: ['一部作り置き', 'info'],
+		stale: ['作り直し待ち', 'warn'],
+		none: ['台本なし', 'muted']
+	};
+	const voiceChip = (v: any): [string, string] => {
+		const [t, c] = VOICE[v?.state ?? ''] ?? ['—', 'muted'];
+		return v?.state === 'partial' && v.total ? [`${t}（${v.ready}/${v.total}）`, c] : [t, c];
+	};
+	let narrating: { series: string; n: number; title: string } | null = null;
 	/** `YYYYMMDD-HHMMSS` → 「11/28 11:56」 */
 	const stamp = (s?: string | null): string =>
 		s && s.length >= 13
@@ -382,6 +395,16 @@
 							</li>
 						</ul>
 					{/if}
+					{#if narrating && narrating.series === s.series}
+						{#key `${narrating.series}/${narrating.n}`}
+							<Narrator
+								series={narrating.series}
+								n={narrating.n}
+								title={narrating.title}
+								on:close={() => (narrating = null)}
+							/>
+						{/key}
+					{/if}
 					{#if s.list?.length}
 						<div class="mabi-table-scroll">
 							<table class="mabi-table">
@@ -389,7 +412,7 @@
 									><tr
 										><th>話</th><th>題（note）</th><th>できた時刻</th><th>推敲の最新</th><th
 											>推敲の回数</th
-										><th>挿絵</th></tr
+										><th>挿絵</th><th>朗読</th></tr
 									></thead
 								>
 								<tbody>
@@ -411,6 +434,18 @@
 													>{ill(e.illustration_status)[0]}</span
 												></td
 											>
+											<td class="voice">
+												<button
+													type="button"
+													class="mabi-read"
+													aria-label="第 {e.n} 話を読み上げる"
+													on:click={() => (narrating = { series: s.series, n: e.n, title: e.title })}
+													>読み上げ</button
+												>
+												{#if e.voice}<span class="mabi-chip {voiceChip(e.voice)[1]}"
+														>{voiceChip(e.voice)[0]}</span
+													>{/if}
+											</td>
 										</tr>
 									{/each}
 								</tbody>
@@ -502,3 +537,24 @@
 		{/if}
 	{/if}
 </div>
+
+<style>
+	/* 朗読のボタン（Mabi ADR 0156） */
+	td.voice {
+		white-space: nowrap;
+	}
+	.mabi-read {
+		min-height: 36px;
+		margin-right: 4px;
+		padding: 0.25rem 0.75rem;
+		border: 1px solid currentColor;
+		border-radius: 0.5rem;
+		background: transparent;
+		font: inherit;
+		cursor: pointer;
+	}
+	.mabi-read:focus-visible {
+		outline: 4px solid var(--dads-focus, #f5c600);
+		outline-offset: 2px;
+	}
+</style>
