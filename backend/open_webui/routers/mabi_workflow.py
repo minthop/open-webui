@@ -2,11 +2,16 @@
 
 mabi-tools（鍵が要る）の `GET /busy`・`GET /story`・`GET /story/{series}`・`GET /flows` を、ログインした利用者にだけ読ませる。
 本文（markdown）は返さない（画面は状態だけを出す）。書き込みはしない。
+
+朗読（Mabi ADR 0156）: `GET /story/{series}/voice/{n}`（台本）と `GET /story/{series}/voice/{n}/{i}`（段の WAV）を中継する。
+VOICEVOX が止まっていれば mabi-tools は 503 を返し、画面はブラウザの読み上げに切り替える。
 """
 
 import asyncio
+import re
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response
+from fastapi.responses import JSONResponse
 from open_webui.utils import mabi_autoload as ma
 from open_webui.utils.auth import get_verified_user
 
@@ -31,7 +36,11 @@ def summarize_series(st: dict) -> dict:
         ),
         # 話の一覧（題・作成時刻・note の id・挿絵）。画面で話数から note へリンクする（Mabi ADR 0131）
         'list': [
-            {k: e.get(k) for k in ('n', 'title', 'created_at', 'note_id', 'illustration_status', 'drafts', 'revised_at')}
+            # voice: 朗読の状態（none・stale・partial・ready。Mabi ADR 0156）。古い mabi-tools では None
+            {
+                k: e.get(k)
+                for k in ('n', 'title', 'created_at', 'note_id', 'illustration_status', 'drafts', 'revised_at', 'voice')
+            }
             for e in eps
             if isinstance(e, dict)
         ],
@@ -62,3 +71,29 @@ async def workflow(user=Depends(get_verified_user)):
         # 連載の流れ（レシピの段。mabi-tools が mabi のレシピから作る。古い mabi-tools では None）
         'flows': (flows or {}).get('flows'),
     }
+
+
+SERIES = re.compile(r'^[a-z0-9-]{1,32}$')
+
+
+@router.get('/story/{series}/voice/{n}')
+async def voice_script(series: str, n: int, user=Depends(get_verified_user)):
+    if not SERIES.match(series) or n < 1:
+        return JSONResponse({'error': '連載か話の番号が不正'}, status_code=400)
+    r = await ma._tools_raw(f'/story/{series}/voice/{n}', timeout_s=20)
+    if r is None:
+        return JSONResponse({'error': 'mabi-tools に届かない'}, status_code=502)
+    status, body, ctype = r
+    return Response(content=body, status_code=status, media_type=ctype or 'application/json')
+
+
+@router.get('/story/{series}/voice/{n}/{i}')
+async def voice_audio(series: str, n: int, i: int, user=Depends(get_verified_user)):
+    if not SERIES.match(series) or n < 1 or i < 0:
+        return JSONResponse({'error': '連載・話・段の番号が不正'}, status_code=400)
+    r = await ma._tools_raw(f'/story/{series}/voice/{n}/{i}', timeout_s=300)
+    if r is None:
+        return JSONResponse({'error': 'mabi-tools に届かない'}, status_code=502)
+    status, body, ctype = r
+    headers = {'Cache-Control': 'no-store'}
+    return Response(content=body, status_code=status, media_type=ctype or 'application/octet-stream', headers=headers)
