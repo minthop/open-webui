@@ -12,6 +12,14 @@
 
 	const okWord = (r: string) => /^(ok|成功|完了|done)/i.test(r ?? '');
 	const ngWord = (r: string) => /(失敗|エラー|戻した|revert|fail)/i.test(r ?? '');
+
+	// 10 件を超える分は折りたたむ（2026-12-12 TAKU さんの指示）
+	const FOLD = 10;
+	let allAuto = false;
+	let allNotes = false;
+	$: autoRows = activity?.ok ? (activity.data.auto ?? []) : [];
+	$: noteRows = activity?.ok ? (activity.data.notifications ?? []) : [];
+	$: unreadable = activity?.ok ? (activity.data.auto_unreadable ?? []) : [];
 </script>
 
 <h2>自動で実行したこと</h2>
@@ -25,13 +33,19 @@
 {:else}
 	<div class="mabi-table-scroll">
 		<table class="mabi-table">
-			<thead><tr><th>日時</th><th>実行したもの</th><th>操作</th><th>結果</th></tr></thead>
+			<thead
+				><tr
+					><th style="white-space: nowrap">日時</th><th style="white-space: nowrap">実行したもの</th
+					><th>操作</th><th>結果</th></tr
+				></thead
+			>
 			<tbody>
-				{#each activity.data.auto as a}
+				{#each allAuto ? autoRows : autoRows.slice(0, FOLD) as a}
 					<tr>
-						<td>{fmtDateTime(a.at * 1000)}</td>
-						<td>{a.actor}<br /><span class="support">{a.source}</span></td>
-						<td>{a.action}</td>
+						<!-- 日時と実行したものは折り返さない。長い sha は操作の列の中で折り返す（2026-12-12 TAKU さんの指示） -->
+						<td style="white-space: nowrap">{fmtDateTime(a.at * 1000)}</td>
+						<td style="white-space: nowrap">{a.actor}<br /><span class="support">{a.source}</span></td>
+						<td style="overflow-wrap: anywhere">{a.action}</td>
 						<td>
 							{#if ngWord(a.result)}<span class="mabi-chip ng">＊要確認</span>
 							{:else if okWord(a.result)}<span class="mabi-chip ok">完了</span>{/if}
@@ -39,18 +53,27 @@
 						</td>
 					</tr>
 				{:else}
-					<tr><td colspan="4">まだありません</td></tr>
+					<tr
+						><td colspan="4"
+							>{unreadable.length ? `読み込めません（${unreadable.join('、')}）` : 'まだありません'}</td
+						></tr
+					>
 				{/each}
 			</tbody>
 		</table>
 	</div>
+	{#if autoRows.length > FOLD}
+		<button type="button" class="mabi-fold" aria-expanded={allAuto} on:click={() => (allAuto = !allAuto)}
+			>{allAuto ? `${FOLD} 件だけ表示する` : `残り ${autoRows.length - FOLD} 件を表示する`}</button
+		>
+	{/if}
 
 	<h2>通知</h2>
 	<div class="mabi-table-scroll">
 		<table class="mabi-table">
 			<thead><tr><th>日時</th><th>重さ</th><th>種類</th><th>内容</th></tr></thead>
 			<tbody>
-				{#each activity.data.notifications as n}
+				{#each allNotes ? noteRows : noteRows.slice(0, FOLD) as n}
 					<tr>
 						<!-- 日時（日本時間。年と秒は出さない。2026-11-22 の人間の指示） -->
 						<td style="white-space: nowrap">{n.at ? fmtDateTime(n.at * 1000) : '—'}</td>
@@ -69,7 +92,7 @@
 							>
 						</td>
 						<td style="white-space: nowrap">{n.kind ?? ''}</td>
-						<td>{n.message ?? ''}</td>
+						<td style="overflow-wrap: anywhere">{n.message ?? ''}</td>
 					</tr>
 				{:else}
 					<tr><td colspan="4">ありません</td></tr>
@@ -77,7 +100,28 @@
 			</tbody>
 		</table>
 	</div>
+	{#if noteRows.length > FOLD}
+		<button type="button" class="mabi-fold" aria-expanded={allNotes} on:click={() => (allNotes = !allNotes)}
+			>{allNotes ? `${FOLD} 件だけ表示する` : `残り ${noteRows.length - FOLD} 件を表示する`}</button
+		>
+	{/if}
 {/if}
+
+<style>
+	.mabi-fold {
+		margin: 0.5rem 0 1.5rem;
+		padding: 0.5rem 1rem;
+		border: 1px solid currentColor;
+		border-radius: 0.5rem;
+		background: transparent;
+		font: inherit;
+		cursor: pointer;
+	}
+	.mabi-fold:focus-visible {
+		outline: 3px solid #f2b705;
+		outline-offset: 2px;
+	}
+</style>
 
 <h2>PR・CI・Release</h2>
 {#if github === null}
