@@ -106,7 +106,7 @@
 		verifier?: { role: string; thinking: boolean } | null;
 		persona?: string | null;
 		optional?: boolean;
-		// 稿ごとに JUMAN++・KNP の校正を受けて推敲・校閲する役割と、誤りが残れば書き直しを重ねる段（Mabi ADR 0152。古い mabi-tools では無い）
+		// 最後の稿に JUMAN++・KNP の校正を当て、直す箇所の一覧を出す役割と、誤りが残れば書き直しを重ねる段（Mabi ADR 0152 追記 10。古い mabi-tools では無い）
 		polisher?: { role: string; thinking: boolean } | null;
 		repeats?: boolean;
 	};
@@ -247,8 +247,8 @@
 										>{/if}{#if s.repeats}<span class="mabi-chip info" style="margin-left: 4px"
 											>誤りが残れば書き直しを重ねる</span
 										>{/if}{#if s.polisher}<span class="support">
-											— 稿ごとに JUMAN++・KNP の校正を受けて {withModel(s.polisher.role)}{#if s.polisher.thinking}（thinking）{/if}
-											が推敲・校閲</span
+											— 最後の稿に JUMAN++・KNP の校正を当て、{withModel(s.polisher.role)}{#if s.polisher.thinking}（thinking）{/if}
+											が直す箇所の一覧を出して 1 件ずつ当てる</span
 										>{/if}{#if s.judges.length}<span class="support">
 											— 採点役 {s.judges.map(withModel).join('・')}</span
 										>{/if}{#if s.verifier}<span class="support">
