@@ -45,8 +45,8 @@
 						<!-- 日時と実行したものは折り返さない。長い sha は操作の列の中で折り返す（2026-12-12 TAKU さんの指示） -->
 						<td style="white-space: nowrap">{fmtDateTime(a.at * 1000)}</td>
 						<td style="white-space: nowrap">{a.actor}<br /><span class="support">{a.source}</span></td>
-						<td style="overflow-wrap: anywhere">{a.action}</td>
-						<td>
+						<td style="overflow-wrap: anywhere; min-width: 10em">{a.action}</td>
+						<td style="overflow-wrap: anywhere">
 							{#if ngWord(a.result)}<span class="mabi-chip ng">＊要確認</span>
 							{:else if okWord(a.result)}<span class="mabi-chip ok">完了</span>{/if}
 							{a.result}
