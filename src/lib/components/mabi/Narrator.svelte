@@ -131,23 +131,40 @@
 		return false;
 	};
 
-	// 段の音声（作り置き → その場で作る）。503・502 は VOICEVOX が使えない合図
-	const fetchAudio = (i: number): Promise<Blob | null> => {
+	// 段の音声（作り置き → その場で作る）。届かない・502・503 は少し待って 3 回まで試し直す
+	// （2026-12-12 10:49: 更新で mabi-tools が 1 秒足らず再起動した間の 1 回の 502 で代用に切り替わり、戻らなかった）
+	const RETRY_WAIT_MS = [1000, 3000, 6000];
+	const fetchOnce = async (i: number): Promise<Blob | null | 'retry'> => {
+		try {
+			const res = await fetch(api(`/${i}`), { headers: auth() });
+			if (res.ok) return await res.blob();
+			if (res.status === 409) {
+				// 本文が直された
+				error = '本文が直されたため、朗読を止めました。もう一度押すと新しい台本で読みます';
+				stopped = true;
+				return null;
+			}
+			return res.status === 502 || res.status === 503 || res.status === 504 ? 'retry' : null;
+		} catch {
+			return 'retry';
+		}
+	};
+	// 代用中に VOICEVOX が戻ったかを見るときは 1 回だけ（止まっているときに毎回待たせない）
+	const fetchAudio = (i: number, once = false): Promise<Blob | null> => {
 		if (!blobs.has(i)) {
-			blobs.set(
-				i,
-				fetch(api(`/${i}`), { headers: auth() })
-					.then(async (res) => {
-						if (res.ok) return await res.blob();
-						if (res.status === 409) {
-							// 本文が直された
-							error = '本文が直されたため、朗読を止めました。もう一度押すと新しい台本で読みます';
-							stopped = true;
-						}
-						return null;
-					})
-					.catch(() => null)
-			);
+			const p = (async () => {
+				for (let t = 0; ; t++) {
+					const r = await fetchOnce(i);
+					if (r !== 'retry') return r;
+					if (once || t >= RETRY_WAIT_MS.length || stopped) return null;
+					await sleep(RETRY_WAIT_MS[t]);
+				}
+			})();
+			blobs.set(i, p);
+			// 取れなかった段は覚えない（あとで試し直せるように）
+			p.then((b) => {
+				if (!b) blobs.delete(i);
+			});
 		}
 		return blobs.get(i)!;
 	};
@@ -185,14 +202,14 @@
 			while (paused && !stopped) await sleep(200);
 			if (stopped) break;
 			const s = segs[i];
-			// 作り置きのある段はいつも VOICEVOX の音声で。代用中も 10 段ごとに VOICEVOX が戻ったかを試す
+			// 作り置きのある段はいつも VOICEVOX の音声で。代用中も次の段で VOICEVOX が戻ったかを 1 回だけ試す（先に取れていればその音声で読む）
 			const retry = mode === 'browser' && i >= retryAt;
 			if (mode === 'voicevox' || s.audio || retry) {
 				// 先の 2 段を先に頼む（その場で作るときの待ちを隠す）
 				for (const k of [i + 1, i + 2]) {
 					if (k < segs.length && (mode === 'voicevox' || segs[k].audio)) fetchAudio(k);
 				}
-				const b = await fetchAudio(i);
+				const b = await fetchAudio(i, mode === 'browser');
 				if (stopped) break;
 				if (b) {
 					if (retry) mode = 'voicevox';
@@ -201,7 +218,7 @@
 				}
 				if (!s.audio) {
 					mode = 'browser';
-					retryAt = i + 10;
+					retryAt = i + 1;
 				}
 			}
 			await speak(s);
