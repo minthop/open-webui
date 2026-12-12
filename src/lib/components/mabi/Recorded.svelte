@@ -76,9 +76,16 @@
 				</p>
 				<p>
 					{#each DERIVED as [k, label]}
-						<span class="mabi-chip {m.derived?.[k] ? 'ok' : 'muted'}" style="margin: 0 8px 4px 0"
-							>{m.derived?.[k] ? 'あり' : 'なし'}: {label}</span
-						>
+						{#if k === 'video_cm_cut' && !m.derived?.[k] && m.cm_skip}
+							<!-- CM を流さない局は CM カットをしない（Mabi ADR 0157） -->
+							<span class="mabi-chip muted" style="margin: 0 8px 4px 0" title={m.cm_skip}
+								>CM なしの局</span
+							>
+						{:else}
+							<span class="mabi-chip {m.derived?.[k] ? 'ok' : 'muted'}" style="margin: 0 8px 4px 0"
+								>{m.derived?.[k] ? 'あり' : 'なし'}: {label}</span
+							>
+						{/if}
 					{/each}
 				</p>
 				{#if m.summary_head}
