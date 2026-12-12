@@ -150,12 +150,23 @@
 	];
 	/** 録画の後処理の段（pipeline.rs の STEPS の順） */
 	const REC_STEPS: Step[] = [
-		{ role: '', what: '検証', detail: '録画が壊れていないか（失敗したら原本を残して止まる）' },
-		{ role: '', what: '解析', detail: '無音・局ロゴ・CM の候補' },
+		{
+			role: '',
+			what: '検証',
+			detail:
+				'録画の長さを読めるか（読めない・0 秒なら原本を残して止まる）。ドロップ数は記録するだけで判定に使わない（EPGStation から届かないことがある）'
+		},
+		{
+			role: '',
+			what: '解析',
+			detail:
+				'無音の並びと局ロゴの有無で CM の候補を出す（NHK・放送大学は CM を流さないので出さない）'
+		},
 		{
 			role: '',
 			what: 'エンコード',
-			detail: 'NVENC の H.265（原寸）。CM の候補があれば CM カット版も作る'
+			detail:
+				'NVENC の H.265（原寸）。CM の候補があれば CM カット版も別に作る（原寸版と原本は残す）'
 		},
 		{
 			role: 'M9',
@@ -484,6 +495,9 @@
 			<li>
 				<div class="head">後処理（段ごと）</div>
 				<div class="who">media worker（依頼が来たとき・5 分ごと）</div>
+				<p class="support">
+					録画中・対話中は新しい依頼を始めません。録画が続く夜は、依頼が何時間も待つことがあります（始めた依頼は録画が始まっても最後まで進めます）。
+				</p>
 				<ol>
 					{#each REC_STEPS as s}
 						<li>
@@ -492,6 +506,15 @@
 						</li>
 					{/each}
 				</ol>
+			</li>
+			<li>
+				<div class="head">整理する</div>
+				<div class="who">
+					mabi-media-dedupe.timer（毎時）・mabi-media-gc.timer（毎日 4:30）。どちらも root
+				</div>
+				同じ内容の録画は後から録った方を消す候補にします（消すのは policy の dedupe.apply を有効にしたときだけ。有効でない間は候補の記録と通知だけ）。原本（TS）は
+				30 日たち、変換した版の再生検証と長さの一致と索引の完了を満たしたものだけを消します。原本を消した後は
+				CM カット版を作り直せません。
 			</li>
 			<li>
 				<div class="head">見る・探す</div>
