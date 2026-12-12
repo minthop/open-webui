@@ -42,6 +42,47 @@
 	const POLL_MS = 5_000;
 
 	const KIND: Record<string, string> = { narration: '地の文', dialogue: 'セリフ', inner: '心の声' };
+	// ラベルの色（文の色は変えない）。DADS のプリミティブカラー（@digital-go-jp/design-tokens 2.1.0）の
+	// 白地とのコントラスト比 4.5 以上のもの。地の文は灰、心の声は紫、セリフは人物ごとに名前から決まった色
+	const NARRATION = '#666666'; // neutral 相当（5.74:1）
+	const INNER = '#5109ad'; // purple-900（10.54:1）
+	const SPEAKERS = [
+		'#0017c1', // blue-900
+		'#197a4b', // green-800
+		'#8b008b', // magenta-900
+		'#ac3e00', // orange-900
+		'#006173', // cyan-1000
+		'#a90000', // red-1000
+		'#3e5a00', // lime-1000
+		'#00428c', // light-blue-1000
+		'#6e5600' // yellow-1100
+	];
+	const UNKNOWN = '#1a1a1a'; // 話し手が分からないセリフ
+	// 人物の色: 名前から決まる色（話をまたいで同じになりやすい）。この話の中でほかの人物と重なれば、名前の順に空いている次の色
+	const hashOf = (w: string) => {
+		let h = 0;
+		for (const ch of w) h = (h * 31 + (ch.codePointAt(0) ?? 0)) >>> 0;
+		return h % SPEAKERS.length;
+	};
+	let palette: Map<string, string> = new Map();
+	$: {
+		const names = [...new Set(segs.map((g) => g.who).filter((w): w is string => !!w))].sort();
+		const used = new Set<number>();
+		const m = new Map<string, string>();
+		for (const w of names) {
+			let k = hashOf(w);
+			for (let t = 0; t < SPEAKERS.length && used.has(k); t++) k = (k + 1) % SPEAKERS.length;
+			used.add(k);
+			m.set(w, SPEAKERS[k]);
+		}
+		palette = m;
+	}
+	function colorOf(s: Seg, pal: Map<string, string>): string {
+		if (s.kind === 'narration') return NARRATION;
+		if (s.kind === 'inner') return INNER;
+		if (!s.who) return UNKNOWN;
+		return pal.get(s.who) ?? SPEAKERS[hashOf(s.who)];
+	}
 	const EMO: Record<string, string> = {
 		excited: '高ぶり',
 		surprised: '驚き',
@@ -90,23 +131,40 @@
 		return false;
 	};
 
-	// 段の音声（作り置き → その場で作る）。503・502 は VOICEVOX が使えない合図
-	const fetchAudio = (i: number): Promise<Blob | null> => {
+	// 段の音声（作り置き → その場で作る）。届かない・502・503 は少し待って 3 回まで試し直す
+	// （2026-12-12 10:49: 更新で mabi-tools が 1 秒足らず再起動した間の 1 回の 502 で代用に切り替わり、戻らなかった）
+	const RETRY_WAIT_MS = [1000, 3000, 6000];
+	const fetchOnce = async (i: number): Promise<Blob | null | 'retry'> => {
+		try {
+			const res = await fetch(api(`/${i}`), { headers: auth() });
+			if (res.ok) return await res.blob();
+			if (res.status === 409) {
+				// 本文が直された
+				error = '本文が直されたため、朗読を止めました。もう一度押すと新しい台本で読みます';
+				stopped = true;
+				return null;
+			}
+			return res.status === 502 || res.status === 503 || res.status === 504 ? 'retry' : null;
+		} catch {
+			return 'retry';
+		}
+	};
+	// 代用中に VOICEVOX が戻ったかを見るときは 1 回だけ（止まっているときに毎回待たせない）
+	const fetchAudio = (i: number, once = false): Promise<Blob | null> => {
 		if (!blobs.has(i)) {
-			blobs.set(
-				i,
-				fetch(api(`/${i}`), { headers: auth() })
-					.then(async (res) => {
-						if (res.ok) return await res.blob();
-						if (res.status === 409) {
-							// 本文が直された
-							error = '本文が直されたため、朗読を止めました。もう一度押すと新しい台本で読みます';
-							stopped = true;
-						}
-						return null;
-					})
-					.catch(() => null)
-			);
+			const p = (async () => {
+				for (let t = 0; ; t++) {
+					const r = await fetchOnce(i);
+					if (r !== 'retry') return r;
+					if (once || t >= RETRY_WAIT_MS.length || stopped) return null;
+					await sleep(RETRY_WAIT_MS[t]);
+				}
+			})();
+			blobs.set(i, p);
+			// 取れなかった段は覚えない（あとで試し直せるように）
+			p.then((b) => {
+				if (!b) blobs.delete(i);
+			});
 		}
 		return blobs.get(i)!;
 	};
@@ -144,14 +202,14 @@
 			while (paused && !stopped) await sleep(200);
 			if (stopped) break;
 			const s = segs[i];
-			// 作り置きのある段はいつも VOICEVOX の音声で。代用中も 10 段ごとに VOICEVOX が戻ったかを試す
+			// 作り置きのある段はいつも VOICEVOX の音声で。代用中も次の段で VOICEVOX が戻ったかを 1 回だけ試す（先に取れていればその音声で読む）
 			const retry = mode === 'browser' && i >= retryAt;
 			if (mode === 'voicevox' || s.audio || retry) {
 				// 先の 2 段を先に頼む（その場で作るときの待ちを隠す）
 				for (const k of [i + 1, i + 2]) {
 					if (k < segs.length && (mode === 'voicevox' || segs[k].audio)) fetchAudio(k);
 				}
-				const b = await fetchAudio(i);
+				const b = await fetchAudio(i, mode === 'browser');
 				if (stopped) break;
 				if (b) {
 					if (retry) mode = 'voicevox';
@@ -160,7 +218,7 @@
 				}
 				if (!s.audio) {
 					mode = 'browser';
-					retryAt = i + 10;
+					retryAt = i + 1;
 				}
 			}
 			await speak(s);
@@ -234,7 +292,10 @@
 	{/if}
 	{#if seg}
 		<p class="now" aria-live="polite">
-			<span class="mabi-chip info">
+			<span
+				class="mabi-chip kind"
+				style="background: {colorOf(seg, palette)}; border-color: {colorOf(seg, palette)}"
+			>
 				{KIND[seg.kind] ??
 					seg.kind}{#if seg.who}・{seg.who}{/if}{#if seg.emotion && EMO[seg.emotion]}・{EMO[
 						seg.emotion
@@ -283,6 +344,10 @@
 	}
 	.now {
 		margin: 8px 0 0;
+	}
+	.kind {
+		color: #ffffff;
+		font-weight: 700;
 	}
 	.ops {
 		display: flex;
